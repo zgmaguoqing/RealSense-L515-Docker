@@ -1,0 +1,25 @@
+# Git 相关
+.git
+.gitignore
+.gitattributes
+
+# 构建产物
+build/
+install/
+log/
+
+# IDE 相关
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 文档
+*.md
+!README.md
+
+# 其他
+.DS_Store
+*.log
+

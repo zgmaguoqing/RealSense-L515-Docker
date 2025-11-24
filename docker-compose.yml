@@ -1,0 +1,63 @@
+services:
+  realsense:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: realsense-l515-ros2:latest
+    container_name: realsense-l515
+    # rootless Docker 不支持 privileged，移除它
+    # privileged: true
+    devices:
+      # 映射所有可能的视频设备
+      - /dev/video0:/dev/video0
+      - /dev/video1:/dev/video1
+      - /dev/video2:/dev/video2
+      - /dev/video3:/dev/video3
+      - /dev/video4:/dev/video4
+      - /dev/video5:/dev/video5
+      - /dev/video6:/dev/video6
+      - /dev/video7:/dev/video7
+      - /dev/video8:/dev/video8
+      - /dev/video9:/dev/video9
+      # 映射 USB 总线，某些版本的 librealsense 可能需要直接访问
+      - /dev/bus/usb:/dev/bus/usb
+    volumes:
+      # 同样以 volume 方式挂载 USB，确保访问性
+      - /dev/bus/usb:/dev/bus/usb
+      - ./realsense-ros:/opt/ros_ws/src/realsense-ros:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ./fastdds_udp.xml:/fastdds_udp.xml:ro
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds_udp.xml
+      # 强制使用 V4L2 后端或 RSUSB，取决于实际安装的库
+      # 如果 apt 安装的是标准版，它依赖 V4L2 (/dev/video*)
+    network_mode: host
+    command: ros2 launch realsense2_camera rs_launch.py filters:=pointcloud pointcloud.enable:=true enable_pointcloud:=true align_depth.enable:=true enable_sync:=true
+    stdin_open: true
+    tty: true
+    # 添加安全选项以允许访问设备
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+
+  rviz:
+    image: realsense-l515-ros2:latest
+    container_name: realsense-rviz
+    depends_on:
+      - realsense
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ./fastdds_udp.xml:/fastdds_udp.xml:ro
+    environment:
+      # 使用宿主机实际 IP，绕过 Rootless Docker 的 localhost 隔离
+      - DISPLAY=10.5.20.132:809
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/fastdds_udp.xml
+    network_mode: host
+    command: rviz2
+    stdin_open: true
+    tty: true
